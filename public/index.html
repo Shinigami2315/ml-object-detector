@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YOLOv11n Multi-Model Object Detection Lab</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>YOLOv11n Object Detection Lab</span>
+      <span class="badge" id="nav-role-badge">Guest</span>
+    </div>
+    <nav class="nav" id="main-nav">
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="detect">Single &amp; Batch Detect</button>
+      <button data-tab="camera">Live Webcam</button>
+      <button data-tab="history">History &amp; Export</button>
+      <button data-tab="analytics">Analytics</button>
+      <button data-tab="performance">Model Performance</button>
+      <button data-tab="info">Model Info</button>
+      <button data-tab="admin" id="nav-admin-btn" class="hidden">Admin Panel</button>
+    </nav>
+    <div class="user-bar">
+      <span id="nav-user-email">Not signed in</span>
+      <button class="btn btn-secondary btn-sm hidden" id="logout-btn">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- AUTH GATE -->
+    <section id="auth-section" class="card" style="max-width:460px;margin:30px auto;">
+      <h2 style="margin-top:0;">Sign In or Create Account</h2>
+      <p class="muted">Sign in to access the object detectors, save detection history to Supabase, and export reports. The first registered account automatically receives Admin privileges.</p>
+      <div class="btn-row" style="margin-bottom:12px;">
+        <button class="btn btn-sm" id="tab-login-btn">Login</button>
+        <button class="btn btn-secondary btn-sm" id="tab-register-btn">Register</button>
+      </div>
+      <form id="auth-form">
+        <div id="register-name-wrap" class="hidden">
+          <label for="auth-name">Full Name</label>
+          <input type="text" id="auth-name" placeholder="Josh Ruzzel M. Cariño" />
+        </div>
+        <label for="auth-email">Email</label>
+        <input type="email" id="auth-email" required placeholder="student@pup.edu.ph" />
+        <label for="auth-password">Password</label>
+        <input type="password" id="auth-password" required minlength="6" placeholder="Minimum 6 characters" />
+        <div class="btn-row">
+          <button type="submit" class="btn" id="auth-submit-btn">Sign In</button>
+        </div>
+        <div id="auth-alert"></div>
+      </form>
+    </section>
+
+    <!-- APP WORKSPACE -->
+    <div id="app-workspace" class="hidden">
+      <!-- 1. DASHBOARD OVERVIEW -->
+      <section id="view-dashboard" class="view">
+        <div class="card">
+          <h2 style="margin-top:0;">System Dashboard</h2>
+          <p class="muted">Browser-accelerated ONNX Runtime Web inference powered by three custom-trained YOLOv11n detectors (<code>airpods</code>, <code>soldering iron</code>, <code>arduino nano</code>) with persistent Supabase PostgreSQL logging.</p>
+          <div class="grid-3" style="margin-top:14px;">
+            <div class="card" style="margin:0;">
+              <div class="muted">Saved Detection Runs</div>
+              <div class="stat-num" id="dash-total-runs">0</div>
+            </div>
+            <div class="card" style="margin:0;">
+              <div class="muted">Total Objects Detected</div>
+              <div class="stat-num" id="dash-total-objects">0</div>
+            </div>
+            <div class="card" style="margin:0;">
+              <div class="muted">Avg Inference Speed</div>
+              <div class="stat-num" id="dash-avg-ms">0 ms</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Active Detectors</h3>
+          <div class="grid-3" id="dash-models-grid"></div>
+        </div>
+      </section>
+
+      <!-- 2. SINGLE & BATCH DETECTION -->
+      <section id="view-detect" class="view hidden">
+        <div class="detect-layout">
+          <div class="card">
+            <h3 style="margin-top:0;">Detection Controls</h3>
+            <label for="model-select">Active Model</label>
+            <select id="model-select"></select>
+
+            <label for="single-file">Single Image Upload</label>
+            <input type="file" id="single-file" accept="image/jpeg,image/png,image/webp" />
+
+            <label for="batch-files">Batch Multi-Image Upload</label>
+            <input type="file" id="batch-files" accept="image/jpeg,image/png,image/webp" multiple />
+
+            <label for="conf-slider">Confidence Threshold: <span id="conf-val">50%</span></label>
+            <input type="range" id="conf-slider" min="10" max="95" value="50" />
+
+            <div class="btn-row">
+              <button class="btn" id="run-single-btn">Detect Single Photo</button>
+              <button class="btn btn-secondary" id="run-batch-btn">Run Batch</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-secondary btn-sm" id="download-png-btn" disabled>Download Annotated PNG</button>
+              <button class="btn btn-secondary btn-sm" id="report-wrong-btn" disabled>Report Incorrect Detection</button>
+            </div>
+            <div id="detect-alert"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <h3 style="margin:0;">Detection Output</h3>
+              <span class="muted" id="inference-time-badge">Inference: — ms</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="detect-canvas"></canvas>
+            </div>
+            <div id="class-counts-box" style="margin-top:12px;"></div>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>Class</th><th>Detector</th><th>Confidence</th><th>BBox (x1, y1, x2, y2)</th></tr></thead>
+                <tbody id="detect-tbody"><tr><td colspan="4" class="muted">Upload an image and click Detect Single Photo.</td></tr></tbody>
+              </table>
+            </div>
+            <div id="batch-results-wrap" class="hidden">
+              <h4>Batch Results</h4>
+              <div class="batch-grid" id="batch-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. LIVE WEBCAM DETECTION -->
+      <section id="view-camera" class="view hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Real-Time Webcam Object Detection</h3>
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div>
+              <label for="cam-model-select">Detector</label>
+              <select id="cam-model-select"></select>
+            </div>
+            <div>
+              <label for="cam-conf-slider">Confidence Threshold: <span id="cam-conf-val">50%</span></label>
+              <input type="range" id="cam-conf-slider" min="15" max="95" value="50" />
+            </div>
+            <div style="display:flex;align-items:end;gap:8px;">
+              <button class="btn" id="cam-start-btn">Start Camera</button>
+              <button class="btn btn-danger" id="cam-stop-btn" disabled>Stop</button>
+              <button class="btn btn-secondary" id="cam-snap-btn" disabled>Save Snapshot</button>
+            </div>
+          </div>
+          <div id="cam-alert"></div>
+          <div class="canvas-wrap">
+            <video id="cam-video" autoplay playsinline muted class="hidden"></video>
+            <canvas id="cam-canvas"></canvas>
+          </div>
+          <div id="cam-stats" class="muted" style="margin-top:10px;">Camera idle.</div>
+        </div>
+      </section>
+
+      <!-- 4. HISTORY, SEARCH/FILTER & EXPORT -->
+      <section id="view-history" class="view hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <h3 style="margin:0;">Detection History &amp; Reports</h3>
+            <div class="btn-row" style="margin:0;">
+              <button class="btn btn-secondary btn-sm" id="export-csv-btn">Export CSV</button>
+              <button class="btn btn-sm" id="export-pdf-btn">Print / Save PDF Report</button>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-top:12px;">
+            <div>
+              <label for="filter-search">Search Filename or Class</label>
+              <input type="text" id="filter-search" placeholder="e.g., arduino, img_01..." />
+            </div>
+            <div>
+              <label for="filter-model">Filter by Model</label>
+              <select id="filter-model">
+                <option value="">All Models</option>
+                <option value="m1">M1 - AirPods</option>
+                <option value="m2">M2 - Soldering Iron</option>
+                <option value="m3">M3 - Arduino Nano</option>
+                <option value="all">All Listed Detectors</option>
+              </select>
+            </div>
+            <div>
+              <label for="filter-date">Filter by Date</label>
+              <input type="date" id="filter-date" />
+            </div>
+          </div>
+          <div class="table-wrap" style="margin-top:14px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Source</th>
+                  <th>File</th>
+                  <th>Model</th>
+                  <th>Objects &amp; Counts</th>
+                  <th>Inference</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ANALYTICS DASHBOARD -->
+      <section id="view-analytics" class="view hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Detections by Object Class</h3>
+            <div id="chart-classes"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Runs by Model</h3>
+            <div id="chart-models"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Detection Activity by Date</h3>
+          <div id="chart-dates"></div>
+        </div>
+      </section>
+
+      <!-- 6. MODEL PERFORMANCE DASHBOARD -->
+      <section id="view-performance" class="view hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Test-Set Model Evaluation Metrics</h3>
+          <p class="muted">Evaluated on held-out test splits using Ultralytics YOLOv11n validation pipeline (<code>conf=0.25</code>, <code>iou=0.50</code>).</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Target Class</th>
+                  <th>Input Size</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                  <th>mAP@0.50</th>
+                  <th>mAP@0.50-0.95</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>M1</strong></td>
+                  <td><code>airpods</code></td>
+                  <td>320×320</td>
+                  <td>0.923</td>
+                  <td>0.950</td>
+                  <td>0.936</td>
+                  <td>0.953</td>
+                  <td>0.761</td>
+                </tr>
+                <tr>
+                  <td><strong>M2</strong></td>
+                  <td><code>soldering iron</code></td>
+                  <td>640×640</td>
+                  <td>0.857</td>
+                  <td>0.319</td>
+                  <td>0.465</td>
+                  <td>0.362</td>
+                  <td>0.211</td>
+                </tr>
+                <tr>
+                  <td><strong>M3</strong></td>
+                  <td><code>arduino nano</code></td>
+                  <td>320×320</td>
+                  <td>0.631</td>
+                  <td>0.353</td>
+                  <td>0.453</td>
+                  <td>0.440</td>
+                  <td>0.303</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="alert alert-warn" style="margin-top:14px;">
+            <strong>Diagnostic Subset Analysis (M2 640px):</strong> On tip-focused test images, M2 achieves <strong>99.5% Precision</strong>, <strong>95.2% Recall</strong>, <strong>0.973 F1</strong>, and <strong>0.993 mAP@0.50</strong>, whereas full-body soldering iron images score <strong>0.033 mAP@0.50</strong> due to narrow tip-only training annotations.
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. MODEL INFO & LIMITATIONS PAGE -->
+      <section id="view-info" class="view hidden">
+        <div class="grid-3">
+          <div class="card">
+            <h3 style="margin-top:0;">M1: AirPods Detector</h3>
+            <p><strong>Architecture:</strong> YOLOv11n (ONNX fp32, 320×320)</p>
+            <p><strong>Dataset:</strong> 198 train / 42 val / 42 test images extracted from custom video recordings of white wireless earbuds and charging cases.</p>
+            <p><strong>Known Limitation:</strong> Train, validation, and test frames were sampled from overlapping video clips (frame-level split rather than clip-level split), inflating test mAP@0.50 (0.953) relative to unseen environments.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">M2: Soldering Iron Detector</h3>
+            <p><strong>Architecture:</strong> YOLOv11n (ONNX fp32, 640×640)</p>
+            <p><strong>Dataset:</strong> 181 train / 37 val / 37 test images combining close-up tip frames and full-tool bench photos.</p>
+            <p><strong>Known Limitation:</strong> Majority of training bounding boxes tightly enclosed only the heated metal tip rather than the full handle and cord. Increasing input resolution to 640×640 improved tip precision to 99.5%, while full-handle views remain challenging.</p>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">M3: Arduino Nano Detector</h3>
+            <p><strong>Architecture:</strong> YOLOv11n (ONNX fp32, 320×320)</p>
+            <p><strong>Dataset:</strong> 191 train / 40 val / 40 test images of microcontroller boards.</p>
+            <p><strong>Known Limitation:</strong> Mixed board form factors (Arduino Uno, Mega, Nano, and ESP32 development boards) were grouped under the single <code>arduino nano</code> label during dataset curation, creating visual variance across test samples.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. ADMIN PANEL -->
+      <section id="view-admin" class="view hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Admin User Management</h3>
+          <p class="muted">Manage registered user roles (<code>user</code> / <code>admin</code>) and account active status. Protected by Supabase Row Level Security.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Submitted Detection Feedback Queue</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Issue Type</th><th>Expected Class</th><th>Notes</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="admin-feedback-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- FEEDBACK MODAL -->
+  <div id="feedback-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 style="margin-top:0;">Report Incorrect Detection</h3>
+      <form id="feedback-form">
+        <input type="hidden" id="fb-detection-id" />
+        <label for="fb-issue">Issue Type</label>
+        <select id="fb-issue" required>
+          <option value="incorrect_label">Incorrect Class Label</option>
+          <option value="false_positive">False Positive (Wrong Object)</option>
+          <option value="missed_object">Missed Object (False Negative)</option>
+          <option value="inaccurate_box">Inaccurate Bounding Box</option>
+        </select>
+        <label for="fb-expected">Expected Class</label>
+        <select id="fb-expected">
+          <option value="airpods">airpods</option>
+          <option value="soldering iron">soldering iron</option>
+          <option value="arduino nano">arduino nano</option>
+          <option value="none">None (Background)</option>
+        </select>
+        <label for="fb-notes">Notes</label>
+        <textarea id="fb-notes" rows="3" placeholder="Describe what happened..."></textarea>
+        <div class="btn-row">
+          <button type="submit" class="btn">Submit Feedback</button>
+          <button type="button" class="btn btn-secondary" id="fb-cancel-btn">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script src="/detector.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

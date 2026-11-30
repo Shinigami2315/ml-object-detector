@@ -1,0 +1,23 @@
+[
+  {
+    "id": "m1",
+    "title": "M1 - AirPods Detector",
+    "file": "/models/airpods.onnx",
+    "size": 320,
+    "labels": ["airpods"]
+  },
+  {
+    "id": "m2",
+    "title": "M2 - Soldering Iron Detector",
+    "file": "/models/soldering-iron.onnx",
+    "size": 640,
+    "labels": ["soldering iron"]
+  },
+  {
+    "id": "m3",
+    "title": "M3 - Arduino Nano Detector",
+    "file": "/models/arduino-nano.onnx",
+    "size": 320,
+    "labels": ["arduino nano"]
+  }
+]
