@@ -182,6 +182,12 @@ document.querySelectorAll("#main-nav button").forEach(btn => {
 // 3. Bounding Box Drawing & Class Counting Helpers
 function getBoxCoords(d) {
   if (Array.isArray(d.box)) return d.box;
+  if (d.box && "left" in d.box && "top" in d.box && "right" in d.box && "bottom" in d.box) {
+    return [d.box.left, d.box.top, d.box.right, d.box.bottom];
+  }
+  if ("left" in d && "top" in d && "right" in d && "bottom" in d) {
+    return [d.left, d.top, d.right, d.bottom];
+  }
   if ("x1" in d && "y1" in d && "x2" in d && "y2" in d) return [d.x1, d.y1, d.x2, d.y2];
   if ("x" in d && "y" in d && "w" in d && "h" in d) return [d.x, d.y, d.x + d.w, d.y + d.h];
   return [0, 0, 0, 0];
@@ -199,12 +205,12 @@ function drawDetectionsOnCanvas(canvas, imgSource, detections) {
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(imgSource, 0, 0, w, h);
 
-  const lineW = Math.max(3, Math.round(Math.min(w, h) / 180));
-  const fontSize = Math.max(14, Math.round(Math.min(w, h) / 30));
-  ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+  const lineW = Math.max(2, Math.min(3, Math.min(w, h) / 240));
+  const fontSize = Math.max(12, Math.round(Math.min(w, h) / 38));
+  ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
 
   for (const d of detections) {
-    const color = COLORS[d.label] || "#185c3b";
+    const color = "#e879f9";
     let [x1, y1, x2, y2] = d.box;
 
     x1 = Math.max(0, Math.min(w, x1));
@@ -216,26 +222,22 @@ function drawDetectionsOnCanvas(canvas, imgSource, detections) {
     const bh = y2 - y1;
     if (bw <= 2 || bh <= 2) continue;
 
-    ctx.save();
-    ctx.globalAlpha = 0.15;
-    ctx.fillStyle = color;
-    ctx.fillRect(x1, y1, bw, bh);
-    ctx.restore();
-
     ctx.strokeStyle = color;
     ctx.lineWidth = lineW;
     ctx.strokeRect(x1, y1, bw, bh);
 
     const text = `${d.label} ${Math.round(d.score * 100)}%`;
-    const pad = 5;
-    const textW = ctx.measureText(text).width + pad * 2;
-    const textH = fontSize + pad * 2;
+    const padX = 5;
+    const padY = 2;
+    const textW = ctx.measureText(text).width + padX * 2;
+    const textH = fontSize + padY * 2;
     const ty = y1 - textH >= 0 ? y1 - textH : y1;
 
     ctx.fillStyle = color;
     ctx.fillRect(x1, ty, textW, textH);
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(text, x1 + pad, ty + fontSize);
+    ctx.textBaseline = "top";
+    ctx.fillText(text, x1 + padX, ty + padY);
   }
 }
 
