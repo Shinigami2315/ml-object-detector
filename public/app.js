@@ -199,12 +199,12 @@ function drawDetectionsOnCanvas(canvas, imgSource, detections) {
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(imgSource, 0, 0, w, h);
 
-  const lineW = Math.max(1.5, Math.min(2.5, Math.min(w, h) / 280));
-  const fontSize = Math.max(11, Math.round(Math.min(w, h) / 42));
-  ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  const lineW = Math.max(3, Math.round(Math.min(w, h) / 180));
+  const fontSize = Math.max(14, Math.round(Math.min(w, h) / 30));
+  ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
 
   for (const d of detections) {
-    const color = COLORS[d.label] || "#a855f7";
+    const color = COLORS[d.label] || "#185c3b";
     let [x1, y1, x2, y2] = d.box;
 
     x1 = Math.max(0, Math.min(w, x1));
@@ -216,24 +216,26 @@ function drawDetectionsOnCanvas(canvas, imgSource, detections) {
     const bh = y2 - y1;
     if (bw <= 2 || bh <= 2) continue;
 
-    // Crisp, thin bounding box outline (no heavy fill)
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = color;
+    ctx.fillRect(x1, y1, bw, bh);
+    ctx.restore();
+
     ctx.strokeStyle = color;
     ctx.lineWidth = lineW;
     ctx.strokeRect(x1, y1, bw, bh);
 
-    // Compact label pill attached to top-left corner
     const text = `${d.label} ${Math.round(d.score * 100)}%`;
-    const padX = 5;
-    const padY = 2;
-    const textW = ctx.measureText(text).width + padX * 2;
-    const textH = fontSize + padY * 2;
+    const pad = 5;
+    const textW = ctx.measureText(text).width + pad * 2;
+    const textH = fontSize + pad * 2;
     const ty = y1 - textH >= 0 ? y1 - textH : y1;
 
     ctx.fillStyle = color;
     ctx.fillRect(x1, ty, textW, textH);
     ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "top";
-    ctx.fillText(text, x1 + padX, ty + padY);
+    ctx.fillText(text, x1 + pad, ty + fontSize);
   }
 }
 
