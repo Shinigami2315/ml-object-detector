@@ -69,7 +69,12 @@ const Detector = (() => {
   }
 
   async function run(photo, model, confidence) {
-    const session = await ort.InferenceSession.create(model.file, {executionProviders:["wasm"]});
+    window._ortSessions = window._ortSessions || new Map();
+    let session = window._ortSessions.get(model.file);
+    if (!session) {
+      session = await ort.InferenceSession.create(model.file, {executionProviders:["wasm"]});
+      window._ortSessions.set(model.file, session);
+    }
     let frame, result;
     try {
       frame = prepare(photo, model.size);
@@ -78,7 +83,7 @@ const Detector = (() => {
     } finally {
       frame?.tensor.dispose();
       if (result) Object.values(result).forEach(tensor => tensor.dispose());
-      await session.release();
+      // keep session cached in memory
     }
   }
   return {run};
