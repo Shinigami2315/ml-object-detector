@@ -190,24 +190,44 @@ function getBoxCoords(d) {
 function drawDetectionsOnCanvas(canvas, imgSource, detections) {
   const w = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width;
   const h = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height;
-  canvas.width = w;
-  canvas.height = h;
+  if (!w || !h) return;
+
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+
   const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
   ctx.drawImage(imgSource, 0, 0, w, h);
 
-  const lineW = Math.max(2, Math.round(Math.min(w, h) / 220));
-  const fontSize = Math.max(13, Math.round(Math.min(w, h) / 34));
-  ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+  const lineW = Math.max(3, Math.round(Math.min(w, h) / 180));
+  const fontSize = Math.max(14, Math.round(Math.min(w, h) / 30));
+  ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
 
   for (const d of detections) {
     const color = COLORS[d.label] || "#185c3b";
-    const [x1, y1, x2, y2] = d.box;
+    let [x1, y1, x2, y2] = d.box;
+
+    x1 = Math.max(0, Math.min(w, x1));
+    y1 = Math.max(0, Math.min(h, y1));
+    x2 = Math.max(0, Math.min(w, x2));
+    y2 = Math.max(0, Math.min(h, y2));
+
+    const bw = x2 - x1;
+    const bh = y2 - y1;
+    if (bw <= 2 || bh <= 2) continue;
+
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = color;
+    ctx.fillRect(x1, y1, bw, bh);
+    ctx.restore();
+
     ctx.strokeStyle = color;
     ctx.lineWidth = lineW;
-    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.strokeRect(x1, y1, bw, bh);
 
     const text = `${d.label} ${Math.round(d.score * 100)}%`;
-    const pad = 4;
+    const pad = 5;
     const textW = ctx.measureText(text).width + pad * 2;
     const textH = fontSize + pad * 2;
     const ty = y1 - textH >= 0 ? y1 - textH : y1;
@@ -468,7 +488,7 @@ async function webcamLoop() {
     const summary = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" | ") || "No object detected";
     $("cam-stats").textContent = `Live Inference: ${inferenceMs} ms • ${summary}`;
   }
-  if (camRunning) requestAnimationFrame(webcamLoop);
+  if (camRunning) setTimeout(() => requestAnimationFrame(webcamLoop), 60);
 }
 
 $("cam-snap-btn").onclick = async () => {
