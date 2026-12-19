@@ -276,7 +276,7 @@ function ensureImageElement(source) {
 }
 
 async function runSelectedModels(imgSource, modelId, conf) {
-  const photo = await ensureImageElement(imgSource);
+  const photo = imgSource;
   const chosen = modelId === "all" ? modelsList : modelsList.filter(m => m.id === modelId);
   let allDets = [];
   let totalMs = 0;

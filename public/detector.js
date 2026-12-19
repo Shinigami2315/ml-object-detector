@@ -68,8 +68,16 @@ const Detector = (() => {
     return kept;
   }
 
+  const _sessionCache = new Map();
+  async function getSession(model) {
+    const key = model.id || model.path || model.url;
+    if (_sessionCache.has(key)) return _sessionCache.get(key);
+    const s = await ort.InferenceSession.create(model.path || model.url, { executionProviders: ["wasm"] });
+    _sessionCache.set(key, s);
+    return s;
+  }
   async function run(photo, model, confidence) {
-    const session = await ort.InferenceSession.create(model.file, {executionProviders:["wasm"]});
+    const session = await getSession(model);
     let frame, result;
     try {
       frame = prepare(photo, model.size);
@@ -78,7 +86,7 @@ const Detector = (() => {
     } finally {
       frame?.tensor.dispose();
       if (result) Object.values(result).forEach(tensor => tensor.dispose());
-      await session.release();
+      // session kept cached in memory for fast live webcam FPS
     }
   }
   return {run};
