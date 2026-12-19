@@ -59,9 +59,7 @@ function populateModelDropdowns() {
     .concat(modelsList.map(m => `<option value="${m.id}">${m.title} (${m.size}px)</option>`))
     .join("");
   $("model-select").innerHTML = opts;
-  $("cam-model-select").innerHTML = modelsList
-    .map(m => `<option value="${m.id}">${m.title} (${m.size}px)</option>`)
-    .join("");
+  $("cam-model-select").innerHTML = opts;
 }
 
 function renderDashboardModels() {
@@ -155,8 +153,9 @@ async function handleSignedIn(user) {
 function handleSignedOut() {
   currentUser = null;
   currentProfile = null;
-  $("auth-section").classList.remove("hidden");
+  $("auth-section").classList.add("hidden");
   $("app-workspace").classList.add("hidden");
+  $("auth-section").classList.remove("hidden");
   $("logout-btn").classList.add("hidden");
   $("nav-admin-btn").classList.add("hidden");
   $("nav-user-email").textContent = "Not signed in";
