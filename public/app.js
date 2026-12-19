@@ -13,8 +13,6 @@ let lastSingleRecord = null;
 let authMode = "login";
 let camStream = null;
 let camRunning = false;
-  camBusy = false;
-  latestCamDetections = [];
 
 const $ = (id) => document.getElementById(id);
 
@@ -480,37 +478,19 @@ $("cam-stop-btn").onclick = () => {
   $("cam-stats").textContent = "Camera stopped.";
 };
 
-let camBusy = false;
-let latestCamDetections = [];
-let latestCamMs = 0;
-
 async function webcamLoop() {
   if (!camRunning) return;
   const video = $("cam-video");
   if (video.readyState >= 2) {
-    // 1. Always render live video + latest boxes at full webcam FPS
-    drawDetectionsOnCanvas($("cam-canvas"), video, latestCamDetections);
-
-    // 2. Run AI in the background without freezing the video feed
-    if (!camBusy) {
-      camBusy = true;
-      const modelId = $("cam-model-select").value;
-      const conf = Number($("cam-conf-slider").value) / 100;
-      runSelectedModels(video, modelId, conf)
-        .then(({ detections, inferenceMs }) => {
-          latestCamDetections = detections;
-          latestCamMs = inferenceMs;
-          const counts = countClasses(detections);
-          const summary = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" | ") || "No object detected";
-          $("cam-stats").textContent = `Live Inference: ${latestCamMs} ms • ${summary}`;
-        })
-        .catch(() => {})
-        .finally(() => {
-          camBusy = false;
-        });
-    }
+    const modelId = $("cam-model-select").value;
+    const conf = Number($("cam-conf-slider").value) / 100;
+    const { detections, inferenceMs } = await runSelectedModels(video, modelId, conf);
+    drawDetectionsOnCanvas($("cam-canvas"), video, detections);
+    const counts = countClasses(detections);
+    const summary = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" | ") || "No object detected";
+    $("cam-stats").textContent = `Live Inference: ${inferenceMs} ms • ${summary}`;
   }
-  if (camRunning) requestAnimationFrame(webcamLoop);
+  if (camRunning) setTimeout(() => requestAnimationFrame(webcamLoop), 60);
 }
 
 $("cam-snap-btn").onclick = async () => {
